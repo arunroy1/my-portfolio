@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cosmos AutoResearch · Arun Roy</title>
+<meta name="description" content="Replay two prompt experiments from our CSUMB capstone with NVIDIA. Inspect the caption errors, compare SODA-C scores and test the automatic selection rules.">
+<link rel="icon" href="images/LOGO.png">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--paper:#090f11;--panel:#10191c;--ink:#f0f6f4;--muted:#a0b2b6;--line:#29373a;--mint:#9df3bd;--sand:#ffc287;--mono:ui-monospace,Consolas,monospace}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,sans-serif}
+button,input{font:inherit;color:inherit;cursor:pointer}
+button{background:none;border:none;padding:0}
+a{text-decoration:none;color:inherit}
+a:hover,button:hover,summary:hover{color:var(--mint)}
+:focus-visible{outline:3px solid #83caff;outline-offset:3px}
+h1,h2,h3,h4,p,dl,dd{margin:0}
+p{color:#b5c4c6}
+.wrap{width:min(1100px,90%);margin:auto}
+header,footer,.row,.actions,.status>div,.primary,.eyebrow{display:flex;align-items:center;gap:12px}
+header,footer,.row{justify-content:space-between}
+header,footer{height:70px;border-bottom:1px solid var(--line);font-size:14px;font-weight:600}
+.brand{font:950 26px/1 system-ui;letter-spacing:-2px}
+.brand span{color:#ff784b}
+.hero{padding:44px 0 36px;position:relative;isolation:isolate}
+canvas{position:absolute;right:0;top:0;width:55%;height:100%;z-index:-1;mask-image:linear-gradient(90deg,transparent,black 38%,black 91%,transparent);background:radial-gradient(ellipse,#18382970,transparent 69%)}
+.eyebrow,.tag,.status,.scale,.steps span,#decision,#gain,output,#download span{font:13px/1.4 var(--mono)}
+.eyebrow,.tag{font-size:12px;letter-spacing:.095em;text-transform:uppercase;font-weight:600}
+.eyebrow,.primary,.steps button[aria-pressed=true] span,.score span,output,#download{color:var(--mint)}
+.eyebrow i,.status i{width:7px;height:7px;display:inline-block;border-radius:50%;background:currentColor}
+h1{font-size:clamp(40px,5.1vw,70px);letter-spacing:-.055em;line-height:1.1;margin:14px 0 12px;font-weight:680}
+h1 span{color:var(--mint)}
+.hero p{max-width:min(560px,62%);font-size:18px}
+.actions{margin-top:24px;gap:18px;color:var(--muted);font-size:14px;flex-wrap:wrap}
+.primary{border-radius:9px;color:#092516;background:var(--mint);font-weight:700;padding:13px 20px;font-size:16px;justify-content:center;min-width:211px}
+.primary:hover{background:#bcffd4;color:#102418}
+.primary svg{fill:currentColor}
+.studio{border:1px solid #344347;border-radius:18px;background:var(--panel);overflow:hidden;box-shadow:0 16px 55px #0002}
+.steps,.stage,.rule,.examples,dl{display:grid}
+.steps,dl{grid-template-columns:repeat(3,1fr)}
+.steps button{padding:19px 10px;display:flex;gap:7px;align-items:center;justify-content:center;background:#0e1618;font-size:15px;font-weight:600;color:var(--muted);outline-offset:-5px}
+.steps button+button{border-left:1px solid var(--line)}
+.steps button[aria-pressed=true]{background:#19312b;color:var(--ink);box-shadow:inset 0 2px var(--mint)}
+.steps button:hover{background:#1b2c2d}
+.steps span{margin-right:6px}
+.steps em{font-style:normal}
+.track,.meter{height:2px;background:var(--line)}
+.track div{width:0;height:100%;background:var(--mint)}
+.stage,.rule{grid-template-columns:1.08fr 1fr}
+.prompt,.results{padding:30px 34px}
+.results{border-left:1px solid var(--line)}
+.tag,.status,.scale,dt,.steps span{color:var(--muted)}
+h2,h3{letter-spacing:-.035em;line-height:1.22;font-weight:650}
+h2{font-size:26px}
+.prompt h2{margin:9px 0 17px}
+.instructions{font:14px/1.6 var(--mono);background:#0a1113;border-left:2px solid #496063;color:#deebea;padding:13px 17px;border-radius:0 8px 8px 0}
+#change{margin-top:9px;color:var(--mint)}
+.stage p,.rule p,.notes p,#example p{font-size:15px;margin-top:14px}
+#decision{padding:4px 11px;border-radius:6px;font-weight:600;background:#223c33;color:var(--mint)}
+#decision[data-type=reject]{color:var(--sand);background:#372921}
+#decision[data-type=base]{background:#243338;color:#c1d6db}
+.score{display:flex;align-items:baseline;gap:16px;margin:5px 0 15px}
+.score b{font-size:clamp(38px,4vw,50px);line-height:1.2;letter-spacing:-.05em;font-weight:600;font-variant-numeric:tabular-nums}
+.meter{height:7px;border-radius:4px;position:relative}
+.meter div{background:var(--mint);height:100%;border-radius:4px;transition:width .4s}
+.meter i{position:absolute;top:-4px;height:15px;width:2px;background:white;box-shadow:0 0 0 1px #10191c}
+.scale{font-size:12px;margin:7px 0 17px}
+dl{gap:10px}
+dt{font-size:13px}
+dd{font-weight:600;font-size:18px;font-variant-numeric:tabular-nums}
+.status{padding:15px 34px;border-top:1px solid var(--line);background:#0d1517;flex-wrap:wrap}
+.status i{color:var(--mint);flex:none}
+.rule,.review,.notes{padding:36px 0;border-bottom:1px solid var(--line)}
+.rule{align-items:center;gap:8%}
+.rule p{margin-top:9px}
+.rule h2,.notes h2{font-size:23px}
+.control{font-weight:600;font-size:15px}
+output{padding-left:6px;font-size:15px}
+#reset{font-size:14px;text-decoration:underline;text-underline-offset:4px}
+input{width:100%;accent-color:var(--mint);margin:12px 0 8px;height:20px}
+#outcome{color:var(--mint);font-weight:500;font-size:14px}
+.review h2{font-size:34px;margin:10px 0}
+.review>p,.notes p{max-width:780px}
+.examples{grid-template-columns:1fr 1.15fr;gap:5%;margin-top:26px;align-items:center}
+#labels{display:grid;gap:4px}
+#labels button{display:grid;grid-template-columns:118px 1fr 26px;gap:12px;align-items:center;text-align:left;border-radius:8px;padding:13px;font-size:15px;border:1px solid transparent}
+#labels button[aria-pressed=true]{border-color:#47715e;background:#152a23;color:var(--mint)}
+#labels span{height:7px;border-radius:5px;background:#304244}
+#labels i{display:block;background:#85a7b2;border-radius:inherit;height:100%}
+#labels button[aria-pressed=true] i{background:var(--mint)}
+#labels b{text-align:right;font-family:var(--mono)}
+#example{padding:26px;border:1px solid var(--line);background:var(--panel);border-radius:14px;min-height:286px}
+#example .row{flex-wrap:wrap}
+h3{font-size:23px;margin:13px 0}
+h4{font-size:14px;margin-top:16px;color:var(--mint)}
+h4:last-of-type{color:#afc9ff}
+#example p{margin-top:3px}
+details{margin-top:20px}
+summary{cursor:pointer;font-weight:600}
+#download{margin-top:25px;font-weight:600}
+#download span{margin-left:10px;color:var(--muted)}
+footer{border:0;color:var(--muted);height:90px}
+@media(max-width:960px){
+ .steps em{display:none}
+ .prompt,.results{padding:24px}
+ .status{padding:14px 24px}
+ .status,.tag{font-size:11px}
+ .stage{grid-template-columns:1fr 1fr}
+ .examples{gap:3%}
+}
+@media(max-width:760px){
+ .studio{display:flex;flex-direction:column}
+ .stage{order:1}
+ .status.row{padding:12px 18px;border-top:0;border-bottom:1px solid var(--line);min-height:53px}
+ .status>span{display:none}
+ .status>div{gap:8px}
+ .actions{scroll-margin:12px}
+ .wrap{width:92%}
+ .stage,.rule,.examples{grid-template-columns:1fr;gap:0}
+ .hero{padding:32px 0 26px}
+ .hero p{font-size:16px;max-width:530px}
+ canvas{opacity:.55;height:140px}
+ .results{border:0;border-top:1px solid var(--line)}
+ .status{gap:8px}
+ .control,#example{margin-top:22px}
+ .review,.notes,.rule{padding:27px 0}
+ .review h2{font-size:28px}
+ .actions{margin-top:18px;gap:12px}
+ .prompt,.results,#example{padding:20px}
+ .primary{min-width:196px;font-size:15px}
+ .steps button{font-size:14px;padding:15px 3px}
+ .instructions{font-size:13px}
+}
+@media(max-width:520px){
+ .actions{display:grid;gap:6px;justify-items:start}
+ .prompt h2{margin:5px 0 12px}
+ .stage p{font-size:14px;margin-top:10px}
+ .stage .instructions{font-size:12px;line-height:1.45;padding:10px 12px}
+ .score b{font-size:34px}
+ .score{margin:4px 0 10px}
+ .scale{margin-bottom:8px}
+ .stage .tag{letter-spacing:.03em}
+ .wrap{width:90%}
+ header{height:56px}
+ h1{font-size:clamp(32px,9vw,45px)}
+ h1 span{display:block}
+ canvas{width:61%;height:105px;top:27px}
+ .actions{font-size:12px}
+ .steps span{display:none}
+ dt{font-size:12px}
+ dd{font-size:16px}
+ dl{grid-template-columns:1fr 1.1fr 1.1fr;gap:5px}
+ .status{padding:14px 18px}
+ .eyebrow{font-size:11px}
+ h2{font-size:23px}
+ .score{gap:10px;flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){.meter div{transition:none}}
+</style>
+
+</head>
+<body>
+<header class="wrap">
+  <a class="brand" href="./" aria-label="Arun Roy, home">AR<span>.</span></a>
+  <a href="./#cosmos-autoresearch">← Back to portfolio</a>
+</header>
+<main class="wrap">
+  <div class="hero">
+    <canvas aria-hidden="true" width="1300" height="620"></canvas>
+    <div class="eyebrow"><i></i> CSUMB × NVIDIA &nbsp; / &nbsp; Fall 2026</div>
+    <h1>Cosmos <span>AutoResearch</span></h1>
+    <p>Can a better prompt help Cosmos catch more actions? Replay our team’s recursive self-improvement (RSI) loop to see which change passed.</p>
+    <div class="actions"><button id="play" class="primary" disabled>
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1 15 8 3 15Z"/></svg><span>Run AutoResearch</span>
+    </button><span>15-second replay · Recorded results</span></div>
+    <noscript>Enable JavaScript to replay the recorded experiment.</noscript>
+  </div>
+  <section class="studio" aria-label="Experiment replay">
+    <div class="steps" role="group" aria-label="Inspect a run">
+      <button aria-pressed="true"><span>01</span>Baseline</button>
+      <button aria-pressed="false"><span>02</span>Trial 1 <em>· Caption errors</em></button>
+      <button aria-pressed="false"><span>03</span>Trial 2 <em>· Missed actions</em></button>
+    </div>
+    <div class="track"><div id="progress"></div></div>
+    <div class="stage">
+      <div class="prompt">
+        <div class="tag">Prompt summary</div>
+        <h2 id="title">Describe the events</h2>
+        <div class="instructions">
+          List the notable events in the video. Return JSON with a start time, end time and caption for each event.
+          <div id="change" hidden></div>
+        </div>
+        <p id="reason"></p>
+      </div>
+      <div class="results" aria-live="polite" aria-atomic="true">
+        <div class="row"><div class="tag">Mean SODA-C</div><strong id="decision"></strong></div>
+        <div class="score"><b id="score"></b><span id="gain"></span></div>
+        <div class="meter" aria-hidden="true"><div></div><i></i></div>
+        <div class="row scale"><span>0</span><span id="minimum"></span><span>1</span></div>
+        <dl>
+          <div><dt>Clips scored</dt><dd id="valid"></dd></div>
+          <div><dt>Invalid outputs</dt><dd id="invalid"></dd></div>
+          <div><dt>Inference time</dt><dd id="time"></dd></div>
+        </dl>
+        <p id="explain"></p>
+      </div>
+    </div>
+    <div class="status row"><div><i></i><span id="status">Select a trial or run the replay</span></div><span>Cosmos &nbsp; / &nbsp; 4 fps &nbsp; / &nbsp; NVIDIA A100</span></div>
+  </section>
+  <section class="rule">
+    <div>
+      <h2>What would you keep?</h2>
+      <p>Change the minimum score gain to test the decision on the same recorded runs. Our cutoff was <b>+0.005</b>.</p>
+    </div>
+    <div class="control">
+      <div class="row"><label for="cutoff">Minimum gain <output for="cutoff">+0.005</output></label><button id="reset">Reset</button></div>
+      <input id="cutoff" type="range" min="0" max="100" step="1" value="5">
+      <div id="outcome" aria-live="polite"></div>
+    </div>
+  </section>
+  <section class="review">
+    <div class="eyebrow">Human review &nbsp; / &nbsp; Baseline</div>
+    <h2>What did Cosmos miss?</h2>
+    <p>I compared 180 reference events with the original captions. The two most frequent errors guided our prompt trials. Select a label to inspect one example.</p>
+    <div class="examples">
+      <div id="labels" role="group" aria-label="Review labels and event counts"></div>
+      <article id="example" aria-live="polite">
+        <div class="row tag"><span id="category"></span><span id="stamp"></span></div>
+        <h3 id="case"></h3>
+        <h4>Reference event</h4><p id="reference"></p>
+        <h4>Cosmos baseline</h4><p id="prediction"></p>
+      </article>
+    </div>
+  </section>
+  <section class="notes" id="notes">
+    <h2>How the experiment worked</h2>
+    <p>Our CSUMB team evaluated dense video captioning with NVIDIA Cosmos on 104 VANTAGE-Bench videos. I integrated recursive self-improvement (RSI) into the evaluation workflow, built review tools and tested prompt changes on my 26 assigned videos.</p>
+    <p>In this loop, each trial starts from the best prompt so far. We change one instruction and evaluate the result. A rejected prompt is discarded. The model weights and frame rate stay fixed.</p>
+    <details><summary>Scoring and selection rules</summary>
+      <p>SODA-C compares the timing and meaning of captions against approximate Astra references. Higher scores are better. One reference had a timestamp problem and one baseline output hit the token limit, leaving 24 clips for the fixed comparison.</p>
+      <p>We check all 25 clips with usable references for new invalid outputs and time all 26 videos, excluding model loading. To pass, a trial must score all 24 comparison clips, meet the gain threshold, introduce no new invalid outputs and take at most twice the baseline time on the same GPU.</p>
+    </details>
+    <details><summary>Data sources and limitations</summary>
+      <p>The run values come from my RSI26 automatic screening report on the National Research Platform (NRP). This demo recalculates the decision locally. The prompt summaries and examples paraphrase the original instructions and baseline review notes. Replay speed is compressed.</p>
+      <p>These are development results. The revised captions still need independent human review. A higher automatic score alone cannot tell us whether Cosmos corrected any particular mistake.</p>
+    </details>
+    <button id="download">Download recorded results ↓ <span>CSV</span></button>
+  </section>
+</main>
+<footer class="wrap"><a href="./#cosmos-autoresearch">← Arun Roy · Portfolio</a><a href="#top">Back to top ↑</a></footer>
+<script>
+'use strict';
+// Public aggregates from Arun's RSI26 automatic screening report. Scores are
+// stored in hundred-thousandths to preserve precision at the decision boundary.
+const runs = [
+  {name:'Baseline',title:'Describe the events',extra:'',
+   why:'We asked Cosmos to describe what happened and when. SODA-C measures how closely the timing and meaning match Astra’s reference captions.',
+   score:35416,valid:24,invalid:1,newInvalid:0,seconds:1099.55},
+  {name:'Trial 1',title:'Check the direction of movement',
+   extra:'Name the actor, action, object and direction. Check the start and end states. Avoid inferring intent.',
+   why:'59 of 180 reviewed events contained caption errors. In one warehouse clip, Cosmos described unloading a box when the worker was loading it.',
+   score:null,valid:23,invalid:2,newInvalid:1,seconds:1158.37},
+  {name:'Trial 2',title:'Look for missed actions',
+   extra:'Scan the foreground and background for short actions, entrances, exits, starts and stops. Give each action its own timestamp.',
+   why:'The first change failed, so we returned to the original prompt. The next target was the 50 events missing from the baseline captions.',
+   score:41772,valid:24,invalid:1,newInvalid:0,seconds:1183.09}
+];
+const examples = [
+  ['Caption error',59,'Warehouse','00:11.27 – 00:17.37','Which way did the box move?',
+   'A worker lifts a box from a stack and puts it on the conveyor.',
+   'Cosmos reversed the direction, describing boxes moving from the conveyor to the stack.'],
+  ['Missed',50,'Transportation','02:24.19 – 02:43.26','A car travels against traffic',
+   'A dark sedan weaves through oncoming vehicles as it travels away from the camera.',
+   'The captions described steady traffic and missed the wrong-way driver.'],
+  ['Merged',42,'Smart Spaces','00:18.06 – 00:27.74','Two actions, one caption',
+   'A man pulls a bicycle from its stand and mounts it. He then rides across the atrium and exits.',
+   'Cosmos combined the two events and incorrectly described the bicycle as stationary.'],
+  ['Timing',3,'Smart Spaces','00:10.32 – 00:16.13','A walk ends too late',
+   'A pedestrian crosses the atrium and exits the frame at 16.13 seconds.',
+   'The walking caption lasted until 21.90 seconds, nearly six seconds after the pedestrian left.'],
+  ['Matched',26,'Smart Spaces','00:00.00 – 00:10.32','A bicycle in the atrium',
+   'A bicycle sits in a stand near the stairs in an empty atrium.',
+   'The description matched the scene and closely tracked its timing, from 0.30 to 11.10 seconds.']
+];
+const $ = s => document.querySelector(s);
+const steps = [...document.querySelectorAll('.steps button')];
+const baseline = runs[0];
+const number = n => (n/100000).toFixed(5);
+const threshold = () => Number($('#cutoff').value)*100;
+const time = s => Math.floor(s/60)+'m '+String(Math.floor(s%60)).padStart(2,'0')+'s';
+function verdict(run, cutoff) {
+  if (run === baseline) return 'Baseline';
+  // All three runs used the same A100. Compare the fixed cohort before
+  // looking at gains, so a missing score is never treated as a zero.
+  if (run.valid !== baseline.valid || run.score === null || run.newInvalid ||
+      run.seconds > 2*baseline.seconds || run.score-baseline.score < cutoff) return 'Reject';
+  return 'Keep';
+}
+let selected = 0;
+function showRun(index, evaluating=false) {
+  selected=index;
+  const run=runs[index], min=threshold(), result=verdict(run,min);
+  steps.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)));
+  $('#title').textContent=run.title;
+  $('#change').hidden=!run.extra;
+  $('#change').textContent='+ '+run.extra;
+  $('#reason').textContent=run.why;
+  $('#decision').textContent=(min!==500 && index?'What if · ':'')+result;
+  $('#decision').dataset.type=index?result.toLowerCase():'base';
+  $('#score').textContent=run.score===null?'Incomplete':number(run.score);
+  $('#gain').textContent=index && run.score!==null?'+'+number(run.score-baseline.score)+' vs baseline':'';
+  $('.meter div').style.width=(run.score||0)/1000+'%';
+  $('.meter i').style.left=(baseline.score+min)/1000+'%';
+  $('#minimum').textContent='Target '+number(baseline.score+min);
+  $('#valid').textContent=run.valid+' / 24';
+  $('#invalid').textContent=run.invalid+' / 25';
+  $('#time').textContent=time(run.seconds);
+  $('#explain').textContent=[
+    'Of 26 videos, one had a reference issue and one hit the output limit. The remaining 24 formed our comparison set.',
+    'One additional clip failed. With only 23 of 24 scores, the trial could not be compared fairly. The original prompt stayed in use.',
+    result==='Keep'?'All 24 clips scored, no new outputs failed and runtime stayed within 2× baseline. The gain passed the automatic test. Human review is pending.':'The score gain of +0.06356 falls below your cutoff. The recorded run passed the original +0.005 test.'
+  ][index];
+  $('output').textContent='+'+(min/100000).toFixed(3);
+  $('#outcome').textContent=(min===500?'Recorded':'What if')+' · Trial 1 rejected · '+(verdict(runs[2],min)==='Keep'?'Trial 2 kept':'Trial 2 rejected');
+  if (evaluating) {
+    $('#decision').textContent='Evaluating';
+    $('#decision').dataset.type='base';
+    for(const id of ['score','valid','invalid','time']) $('#'+id).textContent='—';
+    $('#gain').textContent='';
+    $('.meter div').style.width='0';
+    $('#explain').textContent=index?'Checking that all 24 comparison clips scored and that the run meets the validity and runtime limits.':'Comparing the sequence and meaning of each caption with the reference events.';
+  }
+}
+// Playback advances through the recorded screens. No model calls are made.
+const phases = [
+  'Baseline · Scoring captions against Astra',
+  'Baseline · Reviewing 180 events and ranking errors',
+  'Trial 1 · Adding a direction check',
+  'Trial 1 · Rejecting an incomplete comparison',
+  'Trial 2 · Testing a fresh change for missed actions',
+  'Trial 2 · Checking score, coverage and runtime'
+];
+const play=$('#play');
+let timer=null,elapsed=0,started=0,mode='idle',lastPhase=-1;
+const duration=15000;
+function playback(state) {
+  mode=state;
+  clearInterval(timer);
+  $('#play span').textContent={idle:'Run AutoResearch',playing:'Pause replay',paused:'Resume replay',end:'Replay experiment'}[state];
+  $('#play path').setAttribute('d',state==='playing'?'M3 2h4v12H3zM10 2h4v12h-4z':'M3 1 15 8 3 15Z');
+  if (state==='playing') {
+    started=performance.now()-elapsed;
+    timer=setInterval(tick,75);
+    tick();
+  }
+}
+function tick(){
+  elapsed=Math.min(duration,performance.now()-started);
+  const phase=Math.min(phases.length-1,Math.floor(elapsed/duration*phases.length));
+  if (lastPhase!==phase) {
+    showRun(Math.floor(phase/2),phase%2===0);
+    lastPhase=phase;
+  }
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) $('#progress').style.width=elapsed/duration*100+'%';
+  $('#status').textContent=phases[phase];
+  if (elapsed>=duration) {
+    playback('end');
+    $('#progress').style.width='100%';
+    $('#status').textContent='Replay complete · Trial 2 passed the automatic test';
+  }
+}
+play.addEventListener('click',()=>{
+  if(mode==='playing'){
+    playback('paused');
+    $('#status').textContent='Paused · '+runs[selected].name;
+    return;
+  }
+  if(mode!=='paused') {
+    elapsed=0;
+    lastPhase=-1;
+    $('#cutoff').value=5;
+    $('#progress').style.width='0';
+    if ($('.studio').getBoundingClientRect().bottom>innerHeight-80)
+      $('.actions').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  }
+  playback('playing');
+});
+function inspect(index) {
+  playback('idle');
+  $('#progress').style.width='0';
+  showRun(index);
+  $('#status').textContent=threshold()===500?'Recorded results · '+runs[index].name:'Custom cutoff · Recorded scores unchanged';
+}
+steps.forEach((button,i)=>button.onclick=()=>inspect(i));
+$('#cutoff').oninput=()=>inspect(2);
+$('#reset').onclick=()=>{ $('#cutoff').value=5; inspect(2); };
+function choose(i){
+  [...$('#labels').children].forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
+  ['category','stamp','case','reference','prediction'].forEach((id,k)=>$('#'+id).textContent=examples[i][k+2]);
+}
+examples.forEach(([label,n],i)=>{
+  const b=document.createElement('button');
+  b.innerHTML=label+'<span><i style="width:'+100*n/59+'%"></i></span><b>'+n+'</b>';
+  b.onclick=()=>choose(i);
+  $('#labels').append(b);
+});
+$('#download').onclick=()=>{
+  const rows=[['run','mean_soda_c','scored_of_24','invalid_of_25','new_invalid','seconds_26_videos','fps','gpu','min_gain','automatic_decision']];
+  for (const r of runs) rows.push([r.name,r.score===null?'':number(r.score),r.valid,r.invalid,r.newInvalid,r.seconds,4,'NVIDIA A100',0.005,verdict(r,500)]);
+  const url=URL.createObjectURL(new Blob([rows.map(r=>r.join(',')).join('\r\n')],{type:'text/csv'}));
+  const a=document.createElement('a');
+  a.href=url;a.download='cosmos-rsi26-results.csv';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+showRun(0);
+choose(0);
+play.disabled=false;
+
+// A static point field echoes the Cosmos artwork on the portfolio.
+const ctx=$('canvas').getContext('2d');
+if(ctx){
+  const {cos,sin}=Math;
+  for(let i=0;i<84;i++){
+    const t=i/83;
+    for(let j=0;j<210;j++){
+      const u=j/209;
+      const y=319+116*sin(7.8*u+3*t-1.6)+85*cos(10*u-2.2*t)+130*(t-.5);
+      const light=(1+sin(u*11-t*3))/2;
+      ctx.fillStyle='rgba('+(82+light*112)+',242,'+(198-87*light)+','+(.12+.70*t)+')';
+      ctx.beginPath();
+      ctx.arc(1300*u,y,1+1.1*t,0,Math.PI*2);
+      ctx.fill();
+    }
+  }
+}
+</script>
+</body>
+</html>
